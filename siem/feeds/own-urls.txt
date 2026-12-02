@@ -1,0 +1,3 @@
+# Own URL block list - one site or URL per line (wildcard example: *.example.net)
+# Demo test entry - a harmless reserved site used in scenario S5
+example.org

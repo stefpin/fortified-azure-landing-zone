@@ -1,0 +1,2 @@
+# /etc/cron.d/lz-feeds – rebuild the threat-feed files every hour at minute 17
+17 * * * * root /usr/local/bin/lz-feeds.sh >> /var/log/lz-feeds.log 2>&1

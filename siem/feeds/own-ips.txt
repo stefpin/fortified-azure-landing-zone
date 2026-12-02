@@ -1,0 +1,3 @@
+# Own IP block list - one IP address, range or subnet per line
+# Demo test entry - Cloudflare's second public DNS address, harmless to block in this demo
+1.0.0.1

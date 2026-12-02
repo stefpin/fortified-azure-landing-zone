@@ -1,0 +1,69 @@
+# LZ traffic visualizer - traffic agent for App2 (AKS). Code and config come from the ConfigMap
+# tvagent-code and the Secret tvagent-config (created by deploy.ps1). Control port 7799 on the
+# internal load balancer address 10.5.3.251 (reached from the jump VM over VNet peering).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tvagent
+  labels:
+    app: tvagent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tvagent
+  template:
+    metadata:
+      labels:
+        app: tvagent
+    spec:
+      securityContext:
+        sysctls:
+          - name: net.ipv4.ping_group_range
+            value: "0 2147483647"
+      containers:
+        - name: agent
+          image: mcr.microsoft.com/azurelinux/base/python:3.12
+          command: ["python3", "-u", "/app/tvagent.py", "--config", "/etc/tv/agent.json"]
+          ports:
+            - containerPort: 7799
+          resources:
+            requests:
+              cpu: 20m
+              memory: 48Mi
+            limits:
+              memory: 160Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              add: ["NET_RAW"]
+          volumeMounts:
+            - name: code
+              mountPath: /app
+              readOnly: true
+            - name: conf
+              mountPath: /etc/tv
+              readOnly: true
+      volumes:
+        - name: code
+          configMap:
+            name: tvagent-code
+        - name: conf
+          secret:
+            secretName: tvagent-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tvagent
+  annotations:
+    service.beta.kubernetes.io/azure-load-balancer-internal: "true"
+    service.beta.kubernetes.io/azure-load-balancer-ipv4: "10.5.3.251"
+spec:
+  type: LoadBalancer
+  selector:
+    app: tvagent
+  ports:
+    - name: control
+      port: 7799
+      targetPort: 7799

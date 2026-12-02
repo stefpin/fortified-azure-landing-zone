@@ -1,0 +1,47 @@
+sources:
+  syslog_udp:
+    type: socket
+    mode: udp
+    address: 0.0.0.0:5514
+    max_length: 65535
+transforms:
+  parse:
+    type: remap
+    inputs: ["syslog_udp"]
+    source: |
+      raw = to_string(.message) ?? ""
+      peer = to_string(.host) ?? ""
+      body = replace(raw, r'^<\d+>', "")
+      kv = parse_key_value(body, key_value_delimiter: "=", field_delimiter: " ") ?? {}
+      flat = map_values(kv) -> |v| { if is_string(v) { v } else { encode_json(v) } }
+      . = {}
+      .host = peer
+      .devname = string(kv.devname) ?? string(kv.device_id) ?? peer
+      if peer == "10.6.1.36" { .devname = "LZ-HUB-FWB" }
+      .logtype = string(kv.type) ?? ""
+      .subtype = string(kv.subtype) ?? ""
+      .level = string(kv.level) ?? string(kv.pri) ?? ""
+      .action = string(kv.action) ?? ""
+      .srcip = string(kv.srcip) ?? string(kv.src) ?? ""
+      .dstip = string(kv.dstip) ?? string(kv.dst) ?? ""
+      .dstport = to_int(kv.dstport) ?? to_int(kv.dst_port) ?? 0
+      .policyid = to_int(kv.policyid) ?? 0
+      .service = string(kv.service) ?? ""
+      .msg = string(kv.msg) ?? ""
+      .attack = string(kv.attack) ?? string(kv.main_type) ?? ""
+      .fields = flat
+      .raw = body
+sinks:
+  clickhouse:
+    type: clickhouse
+    inputs: ["parse"]
+    endpoint: "http://10.6.8.5:8123"
+    database: "siem"
+    table: "fortinet_logs"
+    skip_unknown_fields: true
+    auth:
+      strategy: basic
+      user: vector
+      password: "REPLACE_WITH_VECTOR_PASSWORD"
+    batch:
+      timeout_secs: 1

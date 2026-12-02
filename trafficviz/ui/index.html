@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Azure landing zone · live traffic</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%2300c2ff'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root {
+  --bg: #0d1420; --panel: #141d2b; --panel2: #1a2535; --line: #263449; --text: #e6edf5; --muted: #8b9bb0;
+  --ok: #3ddc84; --bad: #ff5370; --warn: #ffb547; --accent: #4fb3ff; --fgt: #ee3124; --fwb: #ff7a1a;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 13px/1.35 "Segoe UI", system-ui, -apple-system, sans-serif; }
+header { height: 48px; display: flex; align-items: center; gap: 14px; padding: 0 16px; background: #0a101a;
+  border-bottom: 1px solid var(--line); }
+header h1 { font-size: 16px; font-weight: 600; margin: 0; letter-spacing: .2px; }
+header h1 span { color: var(--muted); font-weight: 400; }
+.chips { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+.chip { padding: 3px 10px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted);
+  white-space: nowrap; }
+.chip b { color: var(--text); font-weight: 600; }
+.chip.ok b { color: var(--ok); } .chip.bad b { color: var(--bad); } .chip.warn b { color: var(--warn); }
+main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 27vw, 430px); height: calc(100% - 48px); }
+main.wide { grid-template-columns: minmax(0, 1fr) 0; }
+main.wide aside { display: none; }
+#stage { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
+#svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+aside { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; }
+section { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+section h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 0 0 8px;
+  display: flex; align-items: center; gap: 8px; }
+section h2 .sp { flex: 1; }
+button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 6px;
+  padding: 4px 10px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: not-allowed; }
+button.small { font-size: 11px; padding: 2px 8px; }
+button.danger:hover:not(:disabled) { border-color: var(--bad); color: var(--bad); }
+.pgroup { margin: 6px 0 10px; }
+.pgroup h3 { font-size: 11.5px; color: var(--muted); margin: 0 0 5px; font-weight: 600; }
+.presets { display: flex; flex-wrap: wrap; gap: 5px; }
+.preset { text-align: left; font-size: 12px; padding: 4px 8px; display: flex; align-items: center; gap: 6px; }
+.preset .dot { width: 8px; height: 8px; border-radius: 50%; background: transparent; border: 1px solid var(--muted); flex: none; }
+.preset.running { border-color: var(--pc); background: color-mix(in srgb, var(--pc) 14%, var(--panel2)); }
+.preset.running .dot { background: var(--pc); border-color: var(--pc); box-shadow: 0 0 6px var(--pc); }
+.form { display: grid; grid-template-columns: 74px 1fr; gap: 6px 8px; align-items: center; }
+.form label { color: var(--muted); font-size: 12px; }
+.form input, .form select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 6px; padding: 4px 7px; width: 100%; }
+.form .row2 { display: flex; gap: 6px; }
+.msg { margin-top: 6px; font-size: 12px; color: var(--warn); min-height: 16px; }
+.card { border: 1px solid var(--line); border-left: 4px solid var(--fc); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px;
+  background: var(--panel2); }
+.card.done { opacity: .62; }
+.card .t { display: flex; gap: 8px; align-items: flex-start; }
+.card .t .ttl { font-weight: 600; flex: 1; }
+.card .sub { color: var(--muted); font-size: 11.5px; margin-top: 1px; }
+.card .stats { margin-top: 5px; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; }
+.card .stats b { font-weight: 600; }
+.card .path { margin-top: 5px; font-size: 11.5px; color: #c7d3e2; }
+.card .path i { color: var(--muted); font-style: normal; }
+.card .ev { margin-top: 5px; display: flex; flex-wrap: wrap; gap: 4px; }
+.pill { font-size: 11px; padding: 1px 7px; border-radius: 9px; background: #0f1724; border: 1px solid var(--line); color: #c9d6e6; }
+.pill.ok { border-color: rgba(61,220,132,.45); } .pill.bad { border-color: rgba(255,83,112,.6); color: #ffc2cd; }
+.verdict { margin-top: 5px; font-size: 11.5px; }
+.verdict.bad { color: #ff9fb0; } .verdict.ok { color: #9fe8bf; } .verdict.unk { color: var(--muted); }
+.warnline { margin-top: 5px; font-size: 11.5px; color: var(--warn); }
+.spark { margin-top: 6px; width: 100%; height: 30px; display: block; }
+.feed { font-size: 11.5px; max-height: 260px; overflow-y: auto; }
+.feed .r { display: grid; grid-template-columns: 58px 10px 1fr; gap: 6px; padding: 3px 0; border-bottom: 1px dashed #223047; }
+.feed .r .d { width: 8px; height: 8px; border-radius: 50%; margin-top: 4px; }
+.feed .r .x { color: #c7d3e2; } .feed .r .x b { color: var(--text); } .feed .r .x .bad { color: var(--bad); font-weight: 600; }
+.feed .r .tm { color: var(--muted); font-variant-numeric: tabular-nums; }
+.agents .a { display: grid; grid-template-columns: 12px 1fr auto; gap: 8px; padding: 3px 0; align-items: center; font-size: 12px; }
+.agents .a .d { width: 9px; height: 9px; border-radius: 50%; background: #555; }
+.agents .a .d.up { background: var(--ok); box-shadow: 0 0 6px var(--ok); } .agents .a .d.down { background: var(--bad); }
+.agents .a .m { color: var(--muted); font-size: 11px; text-align: right; }
+.empty { color: var(--muted); font-size: 12px; font-style: italic; }
+/* svg */
+.grp rect { stroke-width: 1.4; }
+.grp text { fill: #8ea2bb; font-size: 14px; font-weight: 600; letter-spacing: .3px; }
+.grp.onprem rect { fill: rgba(255,170,60,.045); stroke: rgba(255,170,60,.38); }
+.grp.site rect { fill: rgba(255,200,120,.04); stroke: rgba(255,200,120,.25); stroke-dasharray: 4 4; }
+.grp.internet rect { fill: rgba(140,160,190,.035); stroke: rgba(140,160,190,.28); stroke-dasharray: 6 6; }
+.grp.azure rect { fill: rgba(0,120,212,.06); stroke: rgba(0,140,240,.5); }
+.grp.vnet rect { fill: rgba(60,150,255,.05); stroke: rgba(80,160,255,.3); }
+.grp.site text, .grp.vnet text { font-size: 12.5px; font-weight: 500; fill: #7f93ad; }
+.lnk { fill: none; stroke-linecap: round; }
+.lnk.lan { stroke: #45566e; stroke-width: 2.2; }
+.lnk.tunnel { stroke: #a37ce6; stroke-width: 2; stroke-dasharray: 8 6; opacity: .75; }
+.lnk.wan { stroke: #586880; stroke-width: 1.8; stroke-dasharray: 2 5; }
+.lnk.hub { stroke: #4c6b92; stroke-width: 2.2; }
+.lnk.udr { stroke: #3c5878; stroke-width: 1.6; }
+.lnk.peer { stroke: #3d7466; stroke-width: 1.6; stroke-dasharray: 3 4; }
+.lnk.adhoc { stroke: #5a6577; stroke-width: 1.2; stroke-dasharray: 1 4; }
+.lnk.inuse { opacity: 1; stroke-width: 3; stroke: #c9a8ff; }
+.lnklbl { fill: #9f8bc9; font-size: 11px; text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+.lnklbl.inuse { fill: #e2d2ff; font-weight: 600; }
+.node rect.box { fill: #172131; stroke-width: 1.8; }
+.node .lbl { fill: var(--text); font-size: 13.5px; font-weight: 600; }
+.node .sub { fill: var(--muted); font-size: 11px; }
+.node .badge { font-size: 10.5px; font-weight: 700; fill: #fff; text-anchor: middle; }
+.node.fortigate rect.box { stroke: var(--fgt); } .node.fortigate circle.ic { fill: var(--fgt); }
+.node.fortiweb rect.box { stroke: var(--fwb); } .node.fortiweb circle.ic { fill: var(--fwb); }
+.node.server rect.box { stroke: #3a96dd; } .node.server circle.ic { fill: #2b74b0; }
+.node.aks rect.box { stroke: #5b8def; } .node.aks circle.ic { fill: #326ce5; }
+.node.db rect.box { stroke: #e0b43c; } .node.db circle.ic { fill: #b8901f; }
+.node.client rect.box { stroke: #9aa5b1; } .node.client circle.ic { fill: #66717f; }
+.node.lb rect.box { stroke: #0078d4; } .node.lb circle.ic { fill: #0062ad; }
+.node .st { stroke: var(--bg); stroke-width: 2; }
+.node .st.up { fill: var(--ok); } .node .st.down { fill: var(--bad); } .node .st.unk { fill: #666; }
+.node.pulse rect.box { animation: pulse 1.1s ease-out; }
+@keyframes pulse { 0% { filter: drop-shadow(0 0 0 var(--pc)); stroke: var(--pc); stroke-width: 4; }
+  100% { filter: drop-shadow(0 0 14px transparent); } }
+.cloud circle, .cloud rect { fill: #1d2a3c; }
+.cloud text.lbl { fill: #b9c6d6; font-size: 15px; font-weight: 600; }
+.flowline { fill: none; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; opacity: .34;
+  stroke-dasharray: 2 12; animation: dash 0.9s linear infinite; }
+.flowline.idle { animation: none; opacity: .16; stroke-dasharray: none; }
+@keyframes dash { to { stroke-dashoffset: -28; } }
+.pkt { filter: url(#glow); }
+.poplbl { font-size: 12px; font-weight: 700; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; text-anchor: middle; }
+.evb rect { fill: #0e1622; stroke-width: 1.2; }
+.evb text { font-size: 10.5px; fill: #d8e2ee; }
+.legend text { fill: #8b9bb0; font-size: 11px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Azure landing zone <span>· live traffic visualizer</span></h1>
+  <div class="chips">
+    <div class="chip" id="c-conn">Controller <b>connecting…</b></div>
+    <div class="chip" id="c-edge">Edge active <b>?</b></div>
+    <div class="chip" id="c-up">DC uplink <b>?</b></div>
+    <div class="chip" id="c-ev">Firewall evidence <b>?</b></div>
+    <button class="small" id="b-panel" title="Show or hide the side panel">Hide panel</button>
+  </div>
+</header>
+<main>
+  <div id="stage">
+    <svg id="svg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
+          <feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <g id="L-groups"></g><g id="L-links"></g><g id="L-routes"></g><g id="L-nodes"></g><g id="L-badges"></g>
+      <g id="L-pkts"></g><g id="L-pops"></g><g id="L-measure" style="visibility:hidden"></g>
+    </svg>
+  </div>
+  <aside>
+    <section>
+      <h2>Running tests <span class="sp"></span>
+        <button class="small danger" id="b-stopall">Stop all</button><button class="small" id="b-clear">Clear finished</button></h2>
+      <div id="cards"><div class="empty">No tests yet – pick a scenario below.</div></div>
+    </section>
+    <section>
+      <h2>Scenarios</h2>
+      <div id="presets"></div>
+    </section>
+    <section>
+      <h2>Custom test</h2>
+      <div class="form">
+        <label>From</label><select id="f-agent"></select>
+        <label>Probe</label>
+        <div class="row2"><select id="f-type"><option value="ping">ping (ICMP)</option><option value="tcp">TCP connect</option>
+          <option value="http">HTTP(S) GET</option></select>
+          <input id="f-port" type="number" min="1" max="65535" placeholder="port" style="width:90px"></div>
+        <label>Target</label><input id="f-target" placeholder="10.4.1.4  or  http://10.4.1.4/">
+        <label>Every / for</label>
+        <div class="row2"><input id="f-int" type="number" step="0.1" min="0.2" value="1" title="interval (s)">
+          <input id="f-dur" type="number" min="5" max="900" value="120" title="duration (s)"></div>
+        <span></span><div><button id="b-start">Start test</button></div>
+      </div>
+      <div class="msg" id="f-msg"></div>
+    </section>
+    <section>
+      <h2>Firewall evidence <span class="sp"></span><span style="text-transform:none;letter-spacing:0">FortiGate / FortiWeb logs via ClickHouse</span></h2>
+      <div class="feed" id="feed"><div class="empty">Log lines that match a running test appear here.</div></div>
+    </section>
+    <section>
+      <h2>Traffic agents</h2>
+      <div class="agents" id="agents"></div>
+    </section>
+  </aside>
+</main>
+<script>
+"use strict";
+const S = { topo: null, nodes: {}, links: {}, presets: [], agents: {}, flows: {}, globals: {}, names: {}, geo: {},
+            pkts: [], feed: [], dirty: new Set(), badges: {} };
+const svg = document.getElementById("svg");
+const NS = "http://www.w3.org/2000/svg";
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtT = (t) => t ? new Date(t * 1000).toLocaleTimeString([], { hour12: false }) : "";
+const nm = (n) => S.names[n] || n;
+
+// ---------------------------------------------------------------- geometry
+function ctrlPt(P, Q, curve) {
+  const mx = (P.x + Q.x) / 2, my = (P.y + Q.y) / 2, dx = Q.x - P.x, dy = Q.y - P.y, len = Math.hypot(dx, dy) || 1;
+  return { x: mx + (-dy / len) * curve, y: my + (dx / len) * curve };
+}
+function segD(lid, from, to) {
+  const L = S.links[lid];
+  if (!L) { const A = S.nodes[from], B = S.nodes[to]; return `M${A.x},${A.y} L${B.x},${B.y}`; }
+  const P = S.nodes[L.a], Q = S.nodes[L.b], c = ctrlPt(P, Q, L.curve || 0);
+  return L.a === from ? `M${P.x},${P.y} Q${c.x},${c.y} ${Q.x},${Q.y}` : `M${Q.x},${Q.y} Q${c.x},${c.y} ${P.x},${P.y}`;
+}
+function routeGeo(route) {
+  const nodes = route.nodes || [], links = route.links || [], segs = [], cum = [0];
+  const meas = $("L-measure");
+  for (let i = 0; i < links.length; i++) {
+    const p = el("path", { d: segD(links[i], nodes[i], nodes[i + 1]) }, meas);
+    const len = p.getTotalLength(); segs.push({ p, len }); cum.push(cum[cum.length - 1] + len);
+  }
+  return { nodes, segs, cum, total: cum[cum.length - 1], d: links.map((l, i) => segD(l, nodes[i], nodes[i + 1])).join(" ") };
+}
+function pointAt(geo, s) {
+  if (!geo.segs.length) { const n = S.nodes[geo.nodes[0]]; return { x: n.x, y: n.y }; }
+  s = Math.max(0, Math.min(geo.total, s));
+  let i = 0; while (i < geo.segs.length - 1 && geo.cum[i + 1] < s) i++;
+  return geo.segs[i].p.getPointAtLength(s - geo.cum[i]);
+}
+function freeGeo(geo) { if (geo) geo.segs.forEach((s) => s.p.remove()); }
+
+// ---------------------------------------------------------------- static drawing
+function drawTopology() {
+  const T = S.topo; svg.setAttribute("viewBox", T.view.join(" "));
+  ["L-groups", "L-links", "L-nodes"].forEach((id) => { $(id).innerHTML = ""; });
+  S.nodes = {}; S.links = {};
+  T.nodes.forEach((n) => { S.nodes[n.id] = Object.assign({ w: 158, h: 54 }, n); });
+  T.links.forEach((l) => { S.links[l.id] = l; });
+  for (const g of T.groups) {
+    const G = el("g", { class: "grp " + g.kind }, $("L-groups"));
+    el("rect", { x: g.x, y: g.y, width: g.w, height: g.h, rx: 14 }, G);
+    el("text", { x: g.x + 14, y: g.y + 22 }, G).textContent = g.label;
+  }
+  for (const l of T.links) {
+    const P = S.nodes[l.a], Q = S.nodes[l.b], c = ctrlPt(P, Q, l.curve || 0);
+    el("path", { id: "lk-" + l.id, class: "lnk " + l.kind, d: `M${P.x},${P.y} Q${c.x},${c.y} ${Q.x},${Q.y}` }, $("L-links"));
+    if (l.label) {
+      const mx = 0.25 * P.x + 0.5 * c.x + 0.25 * Q.x, my = 0.25 * P.y + 0.5 * c.y + 0.25 * Q.y;
+      el("text", { id: "ll-" + l.id, class: "lnklbl", x: mx, y: my - 6 }, $("L-links")).textContent = l.label;
+    }
+  }
+  for (const n of Object.values(S.nodes)) drawNode(n);
+  drawLegend();
+}
+const ABBR = { fortigate: "FG", fortiweb: "FW", server: "VM", aks: "K8s", db: "DB", client: "PC", lb: "LB" };
+function drawNode(n) {
+  const g = el("g", { id: "n-" + n.id, class: "node " + n.kind, transform: `translate(${n.x},${n.y})` }, $("L-nodes"));
+  if (n.kind === "anchor") { el("circle", { r: 4, fill: "#3c5878" }, g); return; }
+  if (n.kind === "cloud") {
+    g.setAttribute("class", "node cloud");
+    [[-58, 12, 30], [-22, -14, 38], [24, -10, 34], [58, 12, 26], [0, 14, 34]].forEach(([x, y, r]) => el("circle", { cx: x, cy: y, r }, g));
+    el("rect", { x: -82, y: 10, width: 164, height: 32, rx: 16 }, g);
+    const t = el("text", { class: "lbl", x: 0, y: 8, "text-anchor": "middle" }, g); t.textContent = n.label;
+    el("text", { id: "nsub-" + n.id, class: "sub", x: 0, y: 26, "text-anchor": "middle" }, g).textContent = n.sub || "";
+    return;
+  }
+  const w = n.w, h = n.h;
+  el("rect", { class: "box", x: -w / 2, y: -h / 2, width: w, height: h, rx: 10 }, g);
+  el("circle", { class: "ic", cx: -w / 2 + 19, cy: 0, r: 13 }, g);
+  el("text", { class: "badge", x: -w / 2 + 19, y: 4 }, g).textContent = ABBR[n.kind] || "";
+  el("text", { class: "lbl", x: -w / 2 + 38, y: -3 }, g).textContent = n.label;
+  el("text", { id: "nsub-" + n.id, class: "sub", x: -w / 2 + 38, y: 13 }, g).textContent = n.sub || "";
+  if (n.agent) {
+    const st = el("circle", { id: "nst-" + n.id, class: "st unk", cx: w / 2 - 6, cy: -h / 2 + 6, r: 6 }, g);
+    el("title", {}, st).textContent = "traffic agent " + n.agent;
+  }
+  el("title", {}, g).textContent = `${n.label} ${n.sub || ""}`;
+}
+function drawLegend() {
+  const g = el("g", { class: "legend", transform: "translate(462,866)" }, $("L-links"));
+  [["tunnel", "IPsec tunnel", 0], ["udr", "routed via firewall", 92], ["peer", "VNet peering", 218], ["wan", "internet", 318]].forEach(([k, t, x]) => {
+    el("path", { class: "lnk " + k, d: `M${x},0 L${x + 20},0` }, g);
+    el("text", { x: x + 25, y: 4 }, g).textContent = t;
+  });
+}
+
+// ---------------------------------------------------------------- dynamic drawing
+function setRoute(f) {
+  const old = S.geo[f.id];
+  const key = f.route ? JSON.stringify([f.route.nodes, f.route.links]) : "";
+  if (old && old.key === key) return;
+  if (old) { freeGeo(old.geo); old.line && old.line.remove(); }
+  if (!f.route || !f.route.nodes) { delete S.geo[f.id]; return; }
+  const geo = routeGeo(f.route);
+  const line = el("path", { class: "flowline", d: geo.d || "M0,0", stroke: f.color }, $("L-routes"));
+  S.geo[f.id] = { key, geo, line };
+  updateLine(f);
+}
+function updateLine(f) {
+  const g = S.geo[f.id]; if (!g) return;
+  const running = f.state === "running" || f.state === "starting";
+  g.line.setAttribute("class", "flowline" + (running ? "" : " idle"));
+  if (!running) setTimeout(() => { const x = S.flows[f.id]; if (x && x.state !== "running") { const gg = S.geo[f.id];
+    if (gg) { gg.line.remove(); freeGeo(gg.geo); delete S.geo[f.id]; } } }, 4000);
+}
+function refreshLinksInUse() {
+  document.querySelectorAll(".lnk.inuse, .lnklbl.inuse").forEach((e) => e.classList.remove("inuse"));
+  for (const f of Object.values(S.flows)) {
+    if (f.state !== "running" || !f.route) continue;
+    for (const l of f.route.links || []) {
+      const p = document.getElementById("lk-" + l); if (p && S.links[l].kind === "tunnel") p.classList.add("inuse");
+      const t = document.getElementById("ll-" + l); if (t) t.classList.add("inuse");
+    }
+  }
+}
+function setSubs() {
+  const gl = S.globals;
+  const e = $("nsub-edge"); if (e) e.textContent = gl.edge_active ? `active unit ${gl.edge_active} · ILB 10.6.0.68` : "via ILB 10.6.0.68";
+  const d = $("nsub-dc-fgt"); if (d) d.textContent = gl.dc_uplink ? `SD-WAN · using ${gl.dc_uplink.toUpperCase()}` : "SD-WAN · ISP1 + ISP2";
+}
+function setAgentDot(a) {
+  const n = Object.values(S.nodes).find((x) => x.agent === a.id); if (!n) return;
+  const d = $("nst-" + n.id); if (!d) return;
+  const up = a.status && a.status.up;
+  d.setAttribute("class", "st " + (a.status && a.status.checked ? (up ? "up" : "down") : "unk"));
+  d.firstChild && (d.firstChild.textContent = `agent ${a.id}: ${up ? "up" : "down – " + (a.status.err || "")}`);
+}
+function pulse(node, color) {
+  const g = $("n-" + node); if (!g) return;
+  g.style.setProperty("--pc", color); g.classList.remove("pulse"); void g.getBBox(); g.classList.add("pulse");
+}
+
+// ---------------------------------------------------------------- packets
+function animateProbe(ev) {
+  const f = S.flows[ev.flow]; const g = S.geo[ev.flow]; if (!f || !g) return;
+  const geo = g.geo, r = ev.r;
+  const dur = Math.max(550, Math.min(1500, geo.total * 1.25));
+  let endS = geo.total, fate = "ok";
+  if (!r.ok) {
+    if (ev.stop) {
+      const ix = geo.nodes.indexOf(ev.stop);
+      endS = ix >= 0 ? geo.cum[ix] : geo.total; fate = "blocked";
+    } else { endS = geo.total * 0.5; fate = "lost"; }
+  }
+  const dot = el("circle", { class: "pkt", r: 6.5, fill: r.ok ? f.color : (fate === "lost" ? "#9aa5b1" : f.color) }, $("L-pkts"));
+  S.pkts.push({ dot, geo, from: 0, to: endS, t0: performance.now(), dur: dur * (geo.total ? endS / geo.total : 1) || dur,
+    done: () => {
+      dot.remove();
+      const last = pointAt(geo, endS);
+      if (fate === "ok") {
+        const lbl = r.code ? `${r.code} · ${fmtMs(r.rtt)}` : fmtMs(r.rtt);
+        pop(last, (geo.total ? "" : "") + lbl, f.color);
+        if (geo.total > 0) {
+          const back = el("circle", { class: "pkt", r: 4.2, fill: "#fff", stroke: f.color, "stroke-width": 2 }, $("L-pkts"));
+          S.pkts.push({ dot: back, geo, from: geo.total, to: 0, t0: performance.now(), dur: dur * 0.9, done: () => back.remove() });
+        }
+      } else if (fate === "blocked") {
+        burst(last, "#ff5370"); pop({ x: last.x, y: last.y - 16 }, "✕ " + shortWhy(ev.why, r), "#ff8da1", 2200);
+        if (ev.stop) pulse(ev.stop, "#ff5370");
+      } else { burst(last, "#9aa5b1"); pop({ x: last.x, y: last.y - 14 }, "no reply", "#b8c2cf", 1500); }
+    } });
+}
+const fmtMs = (v) => v == null ? "" : (v < 10 ? v.toFixed(1) : Math.round(v)) + " ms";
+function shortWhy(why, r) {
+  if (r.code) return "HTTP " + r.code;
+  if (!why) return r.err || "blocked";
+  return why.length > 46 ? why.slice(0, 44) + "…" : why;
+}
+function pop(p, text, color, ms = 1300) {
+  const t = el("text", { class: "poplbl", x: p.x, y: p.y - 12, fill: color }, $("L-pops")); t.textContent = text;
+  const t0 = performance.now();
+  (function step(now) { const k = (now - t0) / ms; if (k >= 1) { t.remove(); return; }
+    t.setAttribute("y", p.y - 12 - k * 18); t.setAttribute("opacity", 1 - k * k); requestAnimationFrame(step); })(t0);
+}
+function burst(p, color) {
+  const c = el("circle", { cx: p.x, cy: p.y, r: 6, fill: "none", stroke: color, "stroke-width": 3 }, $("L-pops"));
+  const t0 = performance.now();
+  (function step(now) { const k = (now - t0) / 700; if (k >= 1) { c.remove(); return; }
+    c.setAttribute("r", 6 + k * 22); c.setAttribute("opacity", 1 - k); requestAnimationFrame(step); })(t0);
+}
+function tick(now) {
+  for (let i = S.pkts.length - 1; i >= 0; i--) {
+    const p = S.pkts[i]; const k = Math.min(1, (now - p.t0) / p.dur);
+    const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    const pt = pointAt(p.geo, p.from + (p.to - p.from) * e);
+    p.dot.setAttribute("cx", pt.x); p.dot.setAttribute("cy", pt.y);
+    if (k >= 1) { S.pkts.splice(i, 1); p.done && p.done(); }
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+// ---------------------------------------------------------------- evidence badges on nodes
+function drawBadges() {
+  const L = $("L-badges"); L.innerHTML = "";
+  const per = {};
+  for (const f of Object.values(S.flows)) {
+    if (f.state !== "running") continue;
+    for (const [node, ev] of Object.entries(f.evidence || {})) {
+      if (!S.nodes[node] || Date.now() / 1000 - ev.t > 90) continue;
+      (per[node] = per[node] || []).push({ f, ev });
+    }
+  }
+  for (const [node, list] of Object.entries(per)) {
+    const n = S.nodes[node];
+    list.slice(0, 3).forEach(({ f, ev }, i) => {
+      const txt = badgeText(ev);
+      const g = el("g", { class: "evb", transform: `translate(${n.x - n.w / 2},${n.y + n.h / 2 + 5 + i * 19})` }, L);
+      const w = Math.min(230, 16 + txt.length * 6.1);
+      el("rect", { width: w, height: 16, rx: 8, stroke: ev.denied ? "#ff5370" : f.color }, g);
+      el("circle", { cx: 8, cy: 8, r: 3.5, fill: f.color }, g);
+      el("text", { x: 15, y: 11.5 }, g).textContent = txt;
+    });
+  }
+}
+function badgeText(ev) {
+  const via = ev.di && ev.di !== "port1" && ev.di !== "port2" ? ` → ${ev.di}` : (ev.si && ev.si.startsWith("to-") ? ` ← ${ev.si}` : "");
+  if (ev.type === "attack") return `✕ ${ev.attack || ev.sub} (${ev.action})`;
+  if (ev.type === "utm") return `${ev.denied ? "✕" : "•"} ${ev.sub} ${ev.action}`;
+  if (ev.denied) return ev.policy ? `✕ policy ${ev.policy} ${ev.action}` : "✕ implicit deny";
+  return `✓ policy ${ev.policy}${via}`;
+}
+
+// ---------------------------------------------------------------- side panel
+function renderPresets() {
+  const box = $("presets"); box.innerHTML = "";
+  const groups = {};
+  S.presets.forEach((p) => (groups[p.group] = groups[p.group] || []).push(p));
+  for (const [g, list] of Object.entries(groups)) {
+    const div = document.createElement("div"); div.className = "pgroup";
+    div.innerHTML = `<h3>${esc(g)}</h3><div class="presets"></div>`;
+    const wrap = div.lastChild;
+    for (const p of list) {
+      const b = document.createElement("button"); b.className = "preset"; b.dataset.preset = p.id;
+      b.innerHTML = `<span class="dot"></span><span>${esc(p.label)}</span>`;
+      b.onclick = () => togglePreset(p);
+      wrap.appendChild(b);
+    }
+    box.appendChild(div);
+  }
+  updatePresetStates();
+}
+function runningFlowFor(pid) { return Object.values(S.flows).find((f) => f.preset === pid && (f.state === "running" || f.state === "starting")); }
+function updatePresetStates() {
+  document.querySelectorAll("button.preset").forEach((b) => {
+    const p = S.presets.find((x) => x.id === b.dataset.preset); const a = S.agents[p.agent];
+    const f = runningFlowFor(p.id); const up = a && a.status && a.status.up;
+    b.classList.toggle("running", !!f); if (f) b.style.setProperty("--pc", f.color);
+    b.disabled = !f && !up;
+    b.title = (p.note ? p.note + "\n" : "") + (f ? "Running – click to stop" : up ? `Start from ${a.label}` : `Agent ${p.agent} is down`);
+  });
+}
+async function api(method, path, body) {
+  const r = await fetch(path, { method, headers: { "Content-Type": "application/json", "X-TV-UI": "1" },
+    body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+async function togglePreset(p) {
+  const f = runningFlowFor(p.id);
+  try {
+    if (f) await api("DELETE", "/api/flows/" + f.id);
+    else { const nf = await api("POST", "/api/flows", { preset: p.id }); upsertFlow(nf); }
+    $("f-msg").textContent = "";
+  } catch (e) { $("f-msg").textContent = p.label + ": " + e.message; }
+}
+function renderAgents() {
+  const box = $("agents"); box.innerHTML = "";
+  const sel = $("f-agent"); const cur = sel.value; sel.innerHTML = "";
+  for (const a of Object.values(S.agents)) {
+    const st = a.status || {}; const up = !!st.up;
+    const row = document.createElement("div"); row.className = "a";
+    const meta = up ? `${st.rtt ?? "?"} ms · ${esc((st.os || "").replace(/-\d.*$/, ""))} · v${esc(st.version || "")}` : esc((st.err || "not checked").slice(0, 60));
+    row.innerHTML = `<span class="d ${st.checked ? (up ? "up" : "down") : ""}"></span><span>${esc(a.label)} <span style="color:var(--muted)">${esc(a.addr)}</span></span><span class="m">${meta}</span>`;
+    box.appendChild(row);
+    const o = document.createElement("option"); o.value = a.id; o.textContent = a.label + (up ? "" : " (down)"); sel.appendChild(o);
+    setAgentDot(a);
+  }
+  if (cur) sel.value = cur;
+}
+function pathText(f) {
+  if (!f.route) return "";
+  const n = f.route.nodes || [], l = f.route.links || [];
+  return n.map((x, i) => {
+    let s = esc(nm(x)); const lk = S.links[l[i]];
+    if (lk && lk.kind === "tunnel") s += ` <i>› ${esc(lk.label)} ›</i>`; else if (i < n.length - 1) s += " <i>›</i>";
+    return s; }).join(" ");
+}
+function sparkSvg(f) {
+  const v = f.rtts || []; if (!v.length) return "";
+  const w = 390, h = 30, n = 90, bw = w / n; const max = Math.max(5, ...v.filter((x) => x != null));
+  let s = `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">`;
+  v.forEach((x, i) => { const X = (n - v.length + i) * bw;
+    if (x == null) s += `<rect x="${X}" y="0" width="${bw - .6}" height="${h}" fill="#ff5370" opacity=".75"/>`;
+    else { const H = Math.max(2, (x / max) * (h - 2)); s += `<rect x="${X}" y="${h - H}" width="${bw - .6}" height="${H}" fill="${f.color}" opacity=".85"/>`; } });
+  return s + "</svg>";
+}
+function cardHtml(f) {
+  const st = f.stats || {}; const running = f.state === "running" || f.state === "starting";
+  const loss = st.sent ? (100 * st.fail / st.sent).toFixed(1) : "0.0";
+  const left = running ? Math.max(0, Math.round(f.started + f.duration - Date.now() / 1000)) : 0;
+  const what = f.url || `${f.type} ${f.target}${f.port ? ":" + f.port : ""}`;
+  const v = (f.route && f.route.verdict) || {};
+  let verdict = "";
+  if (f.deny) verdict = `<div class="verdict bad">Seen blocked: ${esc(f.deny.why)}</div>`;
+  else if (v.allow === false) verdict = `<div class="verdict bad">Expected: blocked at ${esc(nm(v.at))} – ${esc(v.why)}</div>`;
+  else if (v.allow === true) verdict = `<div class="verdict ok">Expected: allowed</div>`;
+  else if (v.why) verdict = `<div class="verdict unk">Expected: ${esc(v.why)}</div>`;
+  const evs = Object.values(f.evidence || {}).sort((a, b) => a.t - b.t).map((e) =>
+    `<span class="pill ${e.denied ? "bad" : "ok"}" title="${esc(e.msg || "")}">${esc(nm(e.node))}: ${esc(badgeText(e))}</span>`).join("");
+  const warn = [];
+  if (!f.ctrl_ok) warn.push("Control path to the agent interrupted – results will catch up: " + esc(f.ctrl_err));
+  if (f.vpn === false && f.agent === "client") warn.push("FortiClient VPN is not connected on the client VM.");
+  if (st.last_outage) warn.push(`Last outage: ${st.last_outage.probes} probes lost (~${st.last_outage.seconds} s) until ${fmtT(st.last_outage.ended)}`);
+  const hops = st.hops != null ? ` · <b>${st.hops}</b> routed hop${st.hops === 1 ? "" : "s"} (TTL ${st.ttl})` : "";
+  const rtt = st.last_rtt != null ? ` · <b>${fmtMs(st.last_rtt)}</b> (avg ${fmtMs(st.avg_rtt)})` : "";
+  const code = st.code ? ` · HTTP <b>${st.code}</b>` : "";
+  const err = st.err && st.streak ? ` · <span style="color:var(--bad)">${esc(st.err)}</span>` : "";
+  return `<div class="t"><span class="ttl">${esc(f.label)}</span>${running
+      ? `<button class="small danger" data-stop="${f.id}">Stop</button>` : `<button class="small" data-rm="${f.id}">✕</button>`}</div>
+    <div class="sub">${esc(f.agent_label)} → ${esc(what)} · every ${f.interval} s · ${running ? `${left} s left` : esc(f.state)}</div>
+    <div class="stats"><span><b>${st.sent || 0}</b> sent · <b style="color:var(--ok)">${st.ok || 0}</b> ok · <b style="color:${st.fail ? "var(--bad)" : "inherit"}">${loss}%</b> loss</span><span>${rtt}${code}${hops}${err}</span></div>
+    ${sparkSvg(f)}
+    <div class="path">${pathText(f)}</div>${verdict}
+    ${evs ? `<div class="ev">${evs}</div>` : ""}
+    ${warn.map((w) => `<div class="warnline">${w}</div>`).join("")}`;
+}
+function renderCards() {
+  const box = $("cards");
+  const flows = Object.values(S.flows).sort((a, b) => b.started - a.started);
+  if (!flows.length) { box.innerHTML = '<div class="empty">No tests yet – pick a scenario below.</div>'; return; }
+  const seen = new Set();
+  for (const f of flows) {
+    seen.add(f.id);
+    let c = document.getElementById("card-" + f.id);
+    if (!c) { c = document.createElement("div"); c.id = "card-" + f.id; c.className = "card"; box.prepend(c); }
+    c.style.setProperty("--fc", f.color);
+    c.classList.toggle("done", !(f.state === "running" || f.state === "starting"));
+    c.innerHTML = cardHtml(f);
+  }
+  [...box.children].forEach((c) => { if (!c.id || !seen.has(c.id.slice(5))) c.remove(); });
+  const order = flows.map((f) => document.getElementById("card-" + f.id));
+  order.forEach((c) => box.appendChild(c));
+}
+$("cards").addEventListener("click", async (e) => {
+  const s = e.target.dataset.stop, rm = e.target.dataset.rm;
+  try { if (s) await api("DELETE", "/api/flows/" + s); if (rm) await api("DELETE", `/api/flows/${rm}?remove=1`); }
+  catch (err) { $("f-msg").textContent = err.message; }
+});
+function addFeed(flowId, rows) {
+  const f = S.flows[flowId]; if (!f) return;
+  for (const r of rows) S.feed.unshift({ f: flowId, color: f.color, r });
+  S.feed = S.feed.slice(0, 120);
+  const box = $("feed");
+  box.innerHTML = S.feed.map(({ color, r }) => {
+    const via = [r.si, r.di].filter(Boolean).join(" → ");
+    const what = r.type === "attack" ? `${esc(r.attack || r.sub)}` : r.type === "utm" ? `${esc(r.sub)} ${esc(r.host || "")}` : `policy ${esc(r.policy)}`;
+    return `<div class="r"><span class="tm">${fmtT(r.t)}</span><span class="d" style="background:${color}"></span>
+      <span class="x"><b>${esc(r.dev.replace("LZ-", ""))}</b> ${what} <span class="${r.denied ? "bad" : ""}">${esc(r.action)}</span>
+      · ${esc(r.src)} → ${esc(r.dst)}${r.port ? ":" + esc(r.port) : ""}${via ? ` · <span style="color:var(--muted)">${esc(via)}</span>` : ""}</span></div>`;
+  }).join("") || '<div class="empty">Log lines that match a running test appear here.</div>';
+}
+function renderGlobals() {
+  const g = S.globals;
+  const ch = (id, cls, html) => { const c = $(id); c.className = "chip " + cls; c.innerHTML = html; };
+  ch("c-edge", g.edge_active ? "ok" : "", `Edge active <b>${esc(g.edge_active || "?")}</b>`);
+  ch("c-up", g.dc_uplink === "isp2" ? "warn" : g.dc_uplink ? "ok" : "", `DC uplink <b>${esc((g.dc_uplink || "?").toUpperCase())}</b>`);
+  const evs = g.evidence === "ok" ? `ok${g.ingest_lag != null ? ` · ${g.ingest_lag} s behind` : ""}` : (g.evidence || "?");
+  ch("c-ev", g.evidence === "ok" ? "ok" : g.evidence === "error" ? "bad" : "", `Firewall evidence <b>${esc(evs)}</b>`);
+  if (g.evidence === "error") $("c-ev").title = g.evidence_err || "";
+  setSubs();
+}
+
+// ---------------------------------------------------------------- custom test
+$("f-type").onchange = () => { $("f-port").style.visibility = $("f-type").value === "tcp" ? "visible" : "hidden";
+  $("f-target").placeholder = $("f-type").value === "http" ? "http://10.4.1.4/" : "10.4.1.4"; };
+$("f-type").onchange();
+$("b-start").onclick = async () => {
+  const type = $("f-type").value, t = $("f-target").value.trim();
+  const body = { agent: $("f-agent").value, type, interval: parseFloat($("f-int").value) || 1, duration: parseInt($("f-dur").value) || 120 };
+  if (type === "http") body.url = /^https?:\/\//.test(t) ? t : "http://" + t + "/"; else body.target = t;
+  if (type === "tcp") body.port = parseInt($("f-port").value) || 0;
+  try { upsertFlow(await api("POST", "/api/flows", body)); $("f-msg").textContent = ""; }
+  catch (e) { $("f-msg").textContent = e.message; }
+};
+$("b-stopall").onclick = () => api("POST", "/api/stop-all").catch((e) => ($("f-msg").textContent = e.message));
+$("b-clear").onclick = () => api("POST", "/api/clear").catch((e) => ($("f-msg").textContent = e.message));
+$("b-panel").onclick = () => { const m = document.querySelector("main"); m.classList.toggle("wide");
+  $("b-panel").textContent = m.classList.contains("wide") ? "Show panel" : "Hide panel"; };
+
+// ---------------------------------------------------------------- state + events
+function upsertFlow(f) {
+  S.flows[f.id] = Object.assign(S.flows[f.id] || {}, f);
+  setRoute(S.flows[f.id]); updateLine(S.flows[f.id]);
+  markDirty("cards", "presets", "links", "badges");
+}
+function markDirty(...k) { k.forEach((x) => S.dirty.add(x)); }
+setInterval(() => {
+  if (!S.dirty.size) return;
+  const d = new Set(S.dirty); S.dirty.clear();
+  if (d.has("cards")) renderCards();
+  if (d.has("presets")) updatePresetStates();
+  if (d.has("links")) refreshLinksInUse();
+  if (d.has("badges")) drawBadges();
+  if (d.has("agents")) renderAgents();
+}, 250);
+setInterval(() => markDirty("cards", "badges"), 1000);
+
+function onEvent(ev) {
+  switch (ev.type) {
+    case "snapshot":
+      S.topo = ev.topology; S.presets = ev.presets; S.globals = ev.globals || {}; S.names = ev.node_names || {};
+      S.agents = {}; ev.agents.forEach((a) => (S.agents[a.id] = a));
+      Object.values(S.geo).forEach((g) => { g.line.remove(); freeGeo(g.geo); }); S.geo = {}; S.flows = {};
+      drawTopology(); renderPresets(); renderAgents(); renderGlobals();
+      ev.flows.forEach(upsertFlow);
+      break;
+    case "agent": S.agents[ev.agent.id] = ev.agent; markDirty("agents", "presets"); break;
+    case "flow": upsertFlow(ev.flow); break;
+    case "flow_removed": {
+      delete S.flows[ev.id]; const g = S.geo[ev.id]; if (g) { g.line.remove(); freeGeo(g.geo); delete S.geo[ev.id]; }
+      markDirty("cards", "presets", "links", "badges"); break; }
+    case "probe": {
+      const f = S.flows[ev.flow]; if (!f) break;
+      f.stats = ev.stats; (f.rtts = f.rtts || []).push(ev.r.ok ? ev.r.rtt : null); if (f.rtts.length > 90) f.rtts.shift();
+      animateProbe(ev); markDirty("cards"); break; }
+    case "evidence": {
+      const f = S.flows[ev.flow]; if (!f) break;
+      f.evidence = ev.evidence; f.deny = ev.deny;
+      (ev.rows || []).forEach((r) => pulse(r.node, r.denied ? "#ff5370" : f.color));
+      addFeed(ev.flow, ev.rows || []); markDirty("cards", "badges"); break; }
+    case "globals": S.globals = ev.globals; renderGlobals(); break;
+  }
+}
+function connect() {
+  const es = new EventSource("/api/events");
+  es.onopen = () => { const c = $("c-conn"); c.className = "chip ok"; c.innerHTML = "Controller <b>live</b>"; };
+  es.onmessage = (m) => { try { onEvent(JSON.parse(m.data)); } catch (e) { console.error(e); } };
+  es.onerror = () => { const c = $("c-conn"); c.className = "chip bad"; c.innerHTML = "Controller <b>reconnecting…</b>"; };
+}
+connect();
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+# Your private notes and secrets – never commit them
+ENVIRONMENT.txt
+LZ_Demo_Variables.txt
+*secrets*.json
+*.env
+.env*
+
+# Packages you build locally (chapter 18 option B)
+*.zip
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+.DS_Store

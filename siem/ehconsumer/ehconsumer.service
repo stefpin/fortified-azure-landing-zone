@@ -1,0 +1,11 @@
+[Unit]
+Description=Event Hubs azure-logs to ClickHouse (managed identity)
+After=network-online.target clickhouse-server.service
+Wants=network-online.target
+[Service]
+User=ehconsumer
+ExecStart=/opt/ehconsumer/venv/bin/python /opt/ehconsumer/ehconsumer.py
+Restart=always
+RestartSec=10
+[Install]
+WantedBy=multi-user.target
